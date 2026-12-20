@@ -8,8 +8,18 @@ logging.basicConfig(
     format="%(asctime)s %(name)s %(levelname)s: %(message)s",
     level=logging.INFO,
 )
+logger = logging.getLogger("tgbot1")
 
 REPLY_TEXT = "Отказано"
+
+
+def get_token() -> str:
+    # Bothost кладёт токен в BOT_TOKEN (также API_TOKEN и TELEGRAM_BOT_TOKEN)
+    for name in ("BOT_TOKEN", "TELEGRAM_BOT_TOKEN", "API_TOKEN"):
+        value = os.environ.get(name, "").strip().strip('"').strip("'")
+        if value:
+            return value
+    raise SystemExit("Не найден токен: задай переменную окружения BOT_TOKEN")
 
 
 async def handle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -38,17 +48,16 @@ async def handle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         triggered = True
 
     if triggered:
+        logger.info("Отказ в чате %s", message.chat.id)
         await message.reply_text(REPLY_TEXT)
 
 
 def main() -> None:
-    token = os.environ.get("BOT_TOKEN")
-    if not token:
-        raise SystemExit("Задай переменную окружения BOT_TOKEN")
-
-    app = Application.builder().token(token).build()
+    app = Application.builder().token(get_token()).build()
     app.add_handler(MessageHandler(filters.TEXT | filters.CAPTION, handle))
-    app.run_polling(allowed_updates=Update.ALL_TYPES)
+    logger.info("Бот запускается (polling)")
+    # run_polling сам снимает вебхук перед стартом
+    app.run_polling(allowed_updates=Update.ALL_TYPES, drop_pending_updates=True)
 
 
 if __name__ == "__main__":
