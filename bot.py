@@ -2,6 +2,7 @@ import logging
 import os
 
 from telegram import Update
+from telegram.constants import ChatType
 from telegram.ext import Application, ContextTypes, MessageHandler, filters
 
 logging.basicConfig(
@@ -24,9 +25,16 @@ def get_token() -> str:
 
 async def handle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     message = update.effective_message
-    if message is None:
+    chat = update.effective_chat
+    if message is None or chat is None:
         return
 
+    # Личка: отвечаем на каждое сообщение (текст, фото, стикеры и т.д.)
+    if chat.type == ChatType.PRIVATE:
+        await message.reply_text(REPLY_TEXT)
+        return
+
+    # Группы и каналы: только команды и упоминание юзернейма бота
     text = message.text or message.caption or ""
     if not text:
         return
@@ -48,13 +56,13 @@ async def handle(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         triggered = True
 
     if triggered:
-        logger.info("Отказ в чате %s", message.chat.id)
+        logger.info("Отказ в чате %s", chat.id)
         await message.reply_text(REPLY_TEXT)
 
 
 def main() -> None:
     app = Application.builder().token(get_token()).build()
-    app.add_handler(MessageHandler(filters.TEXT | filters.CAPTION, handle))
+    app.add_handler(MessageHandler(filters.ALL & ~filters.StatusUpdate.ALL, handle))
     logger.info("Бот запускается (polling)")
     # run_polling сам снимает вебхук перед стартом
     app.run_polling(allowed_updates=Update.ALL_TYPES, drop_pending_updates=True)
